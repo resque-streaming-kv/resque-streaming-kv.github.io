@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReSQue: Representative Surrogate Query for Streaming Video KV Cache Compression</title>
+  <meta name="description" content="ReSQue learns a few reusable query vectors per attention head by matching the attention that future questions pay to the video, and scores the streaming KV cache with one matrix product and no extra forward pass.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+
+    /* ===== CSS Custom Properties ===== */
+    :root {
+      --blue-50: #eff6ff;
+      --blue-100: #dbeafe;
+      --blue-200: #bfdbfe;
+      --blue-500: #3b82f6;
+      --blue-600: #2563eb;
+      --blue-700: #1d4ed8;
+      --blue-800: #1e40af;
+      --blue-900: #1e3a8a;
+      --green-50: #f0fdf4;
+      --green-100: #dcfce7;
+      --green-500: #22c55e;
+      --green-600: #16a34a;
+      --green-700: #15803d;
+      --red-50: #fef2f2;
+      --red-100: #fee2e2;
+      --red-500: #ef4444;
+      --red-600: #dc2626;
+      --amber-50: #fffbeb;
+      --amber-100: #fef3c7;
+      --amber-500: #f59e0b;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-400: #94a3b8;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --slate-900: #0f172a;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+      --max-width: 900px;
+      --max-width-wide: 1100px;
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    /* ===== Reset & Base ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+    body {
+      font-family: var(--font-sans);
+      color: var(--slate-800);
+      background: var(--slate-50);
+      line-height: 1.7;
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+    img { max-width: 100%; height: auto; display: block; }
+    a { color: var(--blue-600); text-decoration: none; }
+    a:hover { color: var(--blue-700); }
+
+    /* ===== Navigation ===== */
+    .nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--slate-200);
+      transition: box-shadow 0.3s;
+    }
+    .nav.scrolled { box-shadow: var(--shadow-md); }
+    .nav-inner {
+      max-width: var(--max-width-wide);
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+    }
+    .nav-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--slate-800);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 280px;
+    }
+    .nav-links { display: flex; gap: 4px; }
+    .nav-links a {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--slate-600);
+      padding: 6px 12px;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+    .nav-links a:hover {
+      color: var(--blue-600);
+      background: var(--blue-50);
+    }
+
+    /* ===== Layout ===== */
+    .container { max-width: var(--max-width); margin: 0 auto; padding: 0 24px; }
+    .container-wide { max-width: var(--max-width-wide); margin: 0 auto; padding: 0 24px; }
+    section { padding: 80px 0; }
+    section + section { padding-top: 0; }
+
+    /* ===== Hero ===== */
+    .hero {
+      padding: 120px 0 60px;
+      text-align: center;
+      background: linear-gradient(180deg, var(--blue-50) 0%, var(--slate-50) 100%);
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--blue-100);
+      color: var(--blue-700);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 14px;
+      border-radius: 20px;
+      margin-bottom: 24px;
+      letter-spacing: 0.02em;
+    }
+    .hero h1 {
+      font-size: clamp(28px, 4.5vw, 46px);
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--slate-900);
+      max-width: 800px;
+      margin: 0 auto 24px;
+      letter-spacing: -0.02em;
+    }
+    .hero h1 .highlight {
+      background: linear-gradient(135deg, var(--blue-600), #7c3aed);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .authors {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 18px;
+      font-size: 16px;
+      color: var(--slate-700);
+      margin-bottom: 6px;
+    }
+    .authors span { white-space: nowrap; }
+    .authors .equal-contrib { font-size: 11px; vertical-align: super; color: var(--slate-800); }
+    .affiliation {
+      font-size: 15px;
+      color: var(--slate-500);
+      margin-bottom: 28px;
+      font-weight: 500;
+    }
+    .hero-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 48px;
+    }
+    .hero-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .hero-link.primary {
+      background: var(--blue-600);
+      color: white;
+    }
+    .hero-link.primary:hover {
+      background: var(--blue-700);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+      color: white;
+    }
+    .hero-link.secondary {
+      background: white;
+      color: var(--slate-700);
+      border: 1px solid var(--slate-200);
+    }
+    .hero-link.secondary:hover {
+      border-color: var(--slate-300);
+      background: var(--slate-50);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+      color: var(--slate-700);
+    }
+    .hero-link i { font-size: 16px; }
+
+    /* ===== Teaser Figure ===== */
+    .teaser-figure {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      background: white;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      border: 1px solid var(--slate-200);
+    }
+    .teaser-figure img {
+      width: calc(100% - 32px);
+      display: block;
+      margin: 16px auto 0;
+    }
+    .teaser-figure .figure-placeholder {
+      width: 100%;
+      min-height: 380px;
+      background: linear-gradient(135deg, var(--slate-100), var(--blue-50));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--slate-400);
+      font-size: 14px;
+      text-align: center;
+      padding: 40px;
+    }
+    .teaser-caption {
+      padding: 16px 24px;
+      font-size: 14px;
+      color: var(--slate-600);
+      background: var(--slate-50);
+      border-top: 1px solid var(--slate-100);
+      line-height: 1.6;
+    }
+    .teaser-caption strong { color: var(--slate-800); }
+
+    /* ===== TLDR Banner ===== */
+    .tldr {
+      padding: 48px 0;
+    }
+    .tldr-box {
+      background: linear-gradient(135deg, var(--blue-600), #6366f1);
+      border-radius: var(--radius);
+      padding: 32px 40px;
+      color: white;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .tldr-box::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -20%;
+      width: 300px;
+      height: 300px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 50%;
+    }
+    .tldr-box::after {
+      content: '';
+      position: absolute;
+      bottom: -40%;
+      left: -10%;
+      width: 200px;
+      height: 200px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 50%;
+    }
+    .tldr-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.8;
+      margin-bottom: 12px;
+    }
+    .tldr-text {
+      font-size: clamp(17px, 2.5vw, 22px);
+      font-weight: 500;
+      line-height: 1.5;
+      position: relative;
+      z-index: 1;
+    }
+    .tldr-text em {
+      font-style: normal;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(255,255,255,0.5);
+    }
+
+    /* ===== Section Headers ===== */
+    .section-header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    .section-label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue-600);
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: clamp(24px, 3.5vw, 34px);
+      font-weight: 800;
+      color: var(--slate-900);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .section-subtitle {
+      font-size: 17px;
+      color: var(--slate-500);
+      margin-top: 12px;
+      max-width: 650px;
+      margin-left: auto;
+      margin-right: auto;
+      line-height: 1.6;
+    }
+
+    /* ===== Abstract ===== */
+    .abstract-section { padding: 60px 0 80px; }
+    .abstract-content {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      line-height: 1.85;
+      color: var(--slate-700);
+      max-width: 780px;
+      margin: 0 auto;
+      text-align: justify;
+    }
+
+    /* ===== Key Insight Section ===== */
+    .insight-section {
+      padding: 80px 0;
+      background: white;
+      border-top: 1px solid var(--slate-100);
+      border-bottom: 1px solid var(--slate-100);
+    }
+    .insight-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      align-items: center;
+    }
+    .insight-text h3 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-bottom: 16px;
+      line-height: 1.3;
+    }
+    .insight-text p {
+      font-size: 15px;
+      color: var(--slate-600);
+      margin-bottom: 16px;
+      line-height: 1.7;
+    }
+    .insight-callout {
+      background: var(--green-50);
+      border-left: 4px solid var(--green-500);
+      padding: 16px 20px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      margin-top: 20px;
+    }
+    .insight-callout p {
+      font-size: 14px;
+      color: var(--green-700);
+      margin: 0;
+      font-weight: 500;
+    }
+
+    /* ===== SVG Chart ===== */
+    .chart-container {
+      background: white;
+      border-radius: var(--radius);
+      border: 1px solid var(--slate-200);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .chart-container .chart-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--slate-600);
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    /* ===== Method Section ===== */
+    .method-section { padding: 80px 0; }
+
+    .comparison-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 48px;
+    }
+    .comp-card {
+      border-radius: var(--radius);
+      padding: 28px;
+      border: 2px solid;
+      position: relative;
+    }
+    .comp-card.bad {
+      background: var(--red-50);
+      border-color: var(--red-100);
+    }
+    .comp-card.good {
+      background: var(--green-50);
+      border-color: var(--green-100);
+    }
+    .comp-card .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      margin-bottom: 14px;
+    }
+    .comp-card.bad .card-icon { background: var(--red-100); color: var(--red-600); }
+    .comp-card.good .card-icon { background: var(--green-100); color: var(--green-600); }
+    .comp-card h4 {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .comp-card.bad h4 { color: var(--red-600); }
+    .comp-card.good h4 { color: var(--green-700); }
+    .comp-card p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--slate-600);
+    }
+    .comp-card .card-tag {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.03em;
+    }
+    .comp-card.bad .card-tag { background: var(--red-100); color: var(--red-600); }
+    .comp-card.good .card-tag { background: var(--green-100); color: var(--green-700); }
+
+    /* Figure container */
+    .figure-container {
+      background: white;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      border: 1px solid var(--slate-200);
+      margin: 40px 0;
+    }
+    .figure-container img {
+      width: calc(100% - 32px);
+      display: block;
+      margin: 16px auto 0;
+    }
+    .figure-container .figure-placeholder {
+      width: 100%;
+      min-height: 280px;
+      background: linear-gradient(135deg, var(--slate-100), var(--blue-50));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--slate-400);
+      font-size: 14px;
+      text-align: center;
+      padding: 40px;
+      gap: 8px;
+    }
+    .figure-container .figure-placeholder i {
+      font-size: 32px;
+      margin-bottom: 8px;
+      opacity: 0.5;
+    }
+    .figure-caption {
+      padding: 14px 24px;
+      font-size: 13px;
+      color: var(--slate-500);
+      background: var(--slate-50);
+      border-top: 1px solid var(--slate-100);
+      line-height: 1.6;
+    }
+    .figure-caption strong { color: var(--slate-700); }
+
+    /* ===== Method Details ===== */
+    .method-detail {
+      margin: 48px 0;
+    }
+    .method-detail h3 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-bottom: 16px;
+    }
+    .method-detail p {
+      font-size: 15px;
+      color: var(--slate-600);
+      line-height: 1.7;
+      margin-bottom: 16px;
+    }
+
+    /* Warping strategies grid */
+    .strategy-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin: 24px 0;
+    }
+    .strategy-card {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-sm);
+      padding: 24px;
+      transition: box-shadow 0.2s;
+    }
+    .strategy-card:hover { box-shadow: var(--shadow-md); }
+    .strategy-card.recommended {
+      border-color: var(--blue-200);
+      background: var(--blue-50);
+    }
+    .strategy-card.child {
+      border-color: var(--blue-200);
+      border-left: 3px solid var(--blue-400);
+    }
+    .strategy-card .strategy-label {
+      font-size: 15px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+    .strategy-card .strategy-label.fwd { color: var(--slate-400); }
+    .strategy-card .strategy-label.bwd { color: var(--blue-600); }
+    .strategy-card .strategy-label.fetch { color: var(--blue-700); }
+    .strategy-card h4 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--slate-800);
+      margin-bottom: 8px;
+    }
+    .strategy-card p {
+      font-size: 13px;
+      color: var(--slate-500);
+      line-height: 1.6;
+      margin: 0;
+    }
+    .strategy-card .rec-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--blue-600);
+      color: white;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-top: 10px;
+    }
+    .strategy-card .parent-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      background: var(--blue-100);
+      color: var(--blue-600);
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+
+    /* ===== Pipeline Diagram ===== */
+    .pipeline {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 32px 0;
+      flex-wrap: wrap;
+    }
+    .pipeline-step {
+      background: white;
+      border: 2px solid var(--slate-200);
+      border-radius: var(--radius-sm);
+      padding: 16px 20px;
+      text-align: center;
+      min-width: 120px;
+      transition: all 0.2s;
+      cursor: pointer;
+      user-select: none;
+    }
+    .pipeline-step:hover {
+      border-color: var(--blue-300);
+      box-shadow: var(--shadow-md);
+    }
+    .pipeline-step.highlight,
+    .pipeline-step.active {
+      border-color: var(--blue-400);
+      background: var(--blue-50);
+    }
+    .pipeline-step.active {
+      border-color: var(--blue-500);
+      box-shadow: 0 0 0 3px var(--blue-100);
+    }
+    /* Pipeline detail panel */
+    .pipeline-detail {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.4s ease, opacity 0.3s ease, margin 0.3s ease;
+      opacity: 0;
+      margin: 0 0 0;
+    }
+    .pipeline-detail.open {
+      max-height: 300px;
+      opacity: 1;
+      margin: 20px 0 0;
+    }
+    .pipeline-detail-inner {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-left: 4px solid var(--blue-500);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 20px 24px;
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .pipeline-detail-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+      line-height: 1;
+      margin-top: 2px;
+    }
+    .pipeline-detail-text h4 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--slate-800);
+      margin-bottom: 6px;
+    }
+    .pipeline-detail-text p {
+      font-size: 14px;
+      color: var(--slate-600);
+      line-height: 1.65;
+      margin: 0;
+    }
+    .pipeline-step .step-icon {
+      font-size: 24px;
+      margin-bottom: 6px;
+    }
+    .pipeline-step .step-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--slate-700);
+    }
+    .pipeline-step .step-sub {
+      font-size: 11px;
+      color: var(--slate-400);
+      margin-top: 2px;
+    }
+    .pipeline-arrow {
+      color: var(--slate-300);
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    /* ===== ViewBench Section ===== */
+    .viewbench-section {
+      padding: 80px 0;
+      background: white;
+      border-top: 1px solid var(--slate-100);
+      border-bottom: 1px solid var(--slate-100);
+    }
+    .task-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin: 32px 0;
+    }
+    .task-card {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: all 0.2s;
+    }
+    .task-card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+    .task-card .task-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      margin-bottom: 14px;
+    }
+    .task-card:nth-child(1) .task-icon { background: var(--blue-100); color: var(--blue-600); }
+    .task-card:nth-child(2) .task-icon { background: #ede9fe; color: #7c3aed; }
+    .task-card:nth-child(3) .task-icon { background: var(--amber-100); color: #d97706; }
+    .task-card h4 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--slate-800);
+      margin-bottom: 8px;
+    }
+    .task-card p {
+      font-size: 13px;
+      color: var(--slate-500);
+      line-height: 1.6;
+    }
+    .task-card code {
+      font-size: 12px;
+      background: var(--slate-200);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--slate-700);
+      font-weight: 600;
+    }
+
+    /* ===== Results Section ===== */
+    .results-section { padding: 80px 0; }
+
+    /* Results Stats */
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-bottom: 48px;
+    }
+    .stat-card {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius);
+      padding: 24px;
+      text-align: center;
+    }
+    .stat-card .stat-number {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--blue-600), #7c3aed);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stat-card .stat-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--slate-500);
+      margin-top: 4px;
+    }
+    .stat-card .stat-detail {
+      font-size: 12px;
+      color: var(--slate-400);
+      margin-top: 2px;
+    }
+
+    /* Results Table */
+    .table-wrapper {
+      overflow-x: auto;
+      margin: 32px 0;
+      border-radius: var(--radius);
+      border: 1px solid var(--slate-200);
+      background: white;
+      box-shadow: var(--shadow-sm);
+    }
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 750px;
+    }
+    .results-table thead {
+      background: var(--slate-50);
+    }
+    .results-table thead th {
+      padding: 12px 14px;
+      text-align: center;
+      font-weight: 700;
+      color: var(--slate-700);
+      border-bottom: 2px solid var(--slate-200);
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .results-table thead th.left { text-align: left; }
+    .results-table thead th.group-header {
+      border-bottom: 1px solid var(--slate-200);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--slate-800);
+    }
+    .results-table tbody td {
+      padding: 10px 14px;
+      text-align: center;
+      border-bottom: 1px solid var(--slate-100);
+      white-space: nowrap;
+    }
+    .results-table tbody td.left {
+      text-align: left;
+      font-weight: 500;
+      color: var(--slate-700);
+    }
+    .results-table tbody tr.separator td {
+      padding: 2px 0;
+      border-bottom: 2px solid var(--slate-200);
+      background: var(--slate-50);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--slate-500);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .results-table tbody tr.our-method {
+      background: var(--blue-50);
+    }
+    .results-table tbody tr.our-method td {
+      border-bottom-color: var(--blue-100);
+    }
+    .results-table tbody tr.our-best {
+      background: var(--green-50);
+    }
+    .results-table tbody tr.our-best td {
+      border-bottom-color: var(--green-100);
+      font-weight: 600;
+    }
+    .results-table .best {
+      font-weight: 800;
+      color: var(--blue-700);
+    }
+    .results-table .second-best {
+      font-weight: 700;
+      color: var(--blue-600);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .results-table .method-tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      margin-left: 4px;
+      font-weight: 600;
+    }
+    .method-tag.ours { background: var(--blue-100); color: var(--blue-700); }
+    .method-tag.baseline { background: var(--slate-100); color: var(--slate-600); }
+    .results-table .na { color: var(--slate-300); }
+
+    /* ===== Qualitative Results ===== */
+    .qual-results {
+      margin: 48px 0 0;
+    }
+    .qual-results h3 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-bottom: 16px;
+    }
+    .qual-results p {
+      font-size: 15px;
+      color: var(--slate-600);
+      margin-bottom: 24px;
+    }
+
+    /* Interactive Gallery */
+    .gallery-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .gallery-btn {
+      padding: 7px 16px;
+      border: 1px solid var(--slate-200);
+      border-radius: 6px;
+      background: white;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--slate-600);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font-sans);
+    }
+    .gallery-btn:hover {
+      border-color: var(--blue-300);
+      color: var(--blue-600);
+    }
+    .gallery-btn.active {
+      background: var(--blue-600);
+      color: white;
+      border-color: var(--blue-600);
+    }
+    .gallery-scene-info {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: var(--slate-600);
+    }
+    .gallery-scene-info code {
+      font-size: 12px;
+      background: var(--slate-200);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--slate-700);
+      font-weight: 600;
+    }
+    .gallery-scene-info strong {
+      color: var(--slate-800);
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .gallery-item {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      transition: box-shadow 0.2s;
+    }
+    .gallery-item:hover { box-shadow: var(--shadow-md); }
+    .gallery-item img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      display: block;
+    }
+    .gallery-item-label {
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      border-top: 1px solid var(--slate-100);
+      color: var(--slate-500);
+    }
+    .gallery-item-response {
+      padding: 2px 10px 8px;
+      font-size: 11px;
+      text-align: center;
+      color: var(--slate-400);
+    }
+    .gallery-item-response .correct { color: var(--green-600); font-weight: 700; }
+    .gallery-item-response .wrong { color: var(--red-500); font-weight: 700; }
+    .gallery-item.highlight-good { border-color: var(--green-500); border-width: 2px; }
+    .gallery-item.highlight-bad { border-color: var(--red-200); }
+    .gallery-item.highlight-gt { border-color: var(--slate-400); border-width: 2px; }
+    @media (max-width: 768px) {
+      .gallery-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* ===== Citation Section ===== */
+    .citation-section {
+      padding: 80px 0;
+      background: white;
+      border-top: 1px solid var(--slate-100);
+    }
+    .bibtex-box {
+      background: var(--slate-900);
+      color: #e2e8f0;
+      padding: 24px 28px;
+      border-radius: var(--radius);
+      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      overflow-x: auto;
+      position: relative;
+    }
+    .bibtex-box .copy-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: var(--slate-700);
+      color: var(--slate-300);
+      border: none;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font-sans);
+    }
+    .bibtex-box .copy-btn:hover {
+      background: var(--slate-600);
+      color: white;
+    }
+    .bibtex-box .copy-btn.copied {
+      background: var(--green-600);
+      color: white;
+    }
+
+    /* ===== Footer ===== */
+    .footer {
+      padding: 32px 0;
+      text-align: center;
+      font-size: 13px;
+      color: var(--slate-400);
+      border-top: 1px solid var(--slate-100);
+    }
+    .footer a { color: var(--slate-500); }
+    .footer a:hover { color: var(--blue-600); }
+
+    /* ===== Animations ===== */
+    .fade-in {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .fade-in.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .hero { padding: 100px 0 48px; }
+      .insight-grid { grid-template-columns: 1fr; gap: 32px; }
+      .comparison-cards { grid-template-columns: 1fr; }
+      .strategy-grid { grid-template-columns: 1fr; }
+      .task-cards { grid-template-columns: 1fr; }
+      .result-stats { grid-template-columns: 1fr; }
+      .pipeline { gap: 8px; }
+      .pipeline-step { min-width: 90px; padding: 12px 14px; }
+      .pipeline-arrow { font-size: 16px; }
+      section { padding: 56px 0; }
+    }
+
+    @media (max-width: 480px) {
+      .hero h1 { font-size: 24px; }
+      .authors { font-size: 14px; gap: 4px 12px; }
+      .hero-links { flex-direction: column; align-items: center; }
+      .hero-link { width: 100%; justify-content: center; }
+    }
+  
+
+    /* ===== ReSQue additions ===== */
+    .authors sup, .affiliation sup { font-size: 0.7em; margin-left: 1px; }
+    .demo-wrap { max-width: 1000px; margin: 8px auto 0; }
+    .demo-wrap video { width: 100%; border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--slate-200); background: var(--slate-100); display: block; }
+    .demo-caption { font-size: 14px; color: var(--slate-600); line-height: 1.65; max-width: 900px; margin: 14px auto 0; text-align: center; }
+    .demo-caption strong { color: var(--slate-800); }
+    .hero h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.1; margin-bottom: 8px; }
+    .hero h1 .siren { width: 0.85em; height: 0.85em; vertical-align: -0.1em; margin-left: 6px; }
+    .hero-subtitle { font-size: clamp(20px, 2.8vw, 30px); font-weight: 700; line-height: 1.3; color: var(--slate-800); max-width: 900px; margin: 0 auto 24px; letter-spacing: -0.01em; }
+    .authors .br { flex-basis: 100%; height: 0; }
+    .result-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .chart-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .chart-grid > *, .chart-box { min-width: 0; }
+    .chart-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 13px; color: var(--slate-700); margin: 0 0 14px; }
+    .chart-legend .item { display: inline-flex; align-items: center; gap: 7px; }
+    .chart-legend .sw { display: inline-block; width: 24px; height: 0; border-top: 4px solid; border-radius: 2px; }
+    .chart-legend .sw.dash { border-top-style: dashed; border-top-width: 2px; }
+    .hero-subtitle .g { color: var(--blue-600); }
+    .fig-row { display: grid; grid-template-columns: 0.81fr 1.06fr 2.08fr; align-items: end; gap: 12px; padding: 18px 16px 6px; }
+    .fig-row img { width: 100%; height: auto; display: block; margin: 0; }
+    @media (max-width: 768px) { .fig-row { grid-template-columns: 1fr; } }
+    .hero-link.disabled { opacity: .5; cursor: default; }
+    .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin: 28px 0; }
+    .three-col .col h4 { font-size: 16px; font-weight: 700; color: var(--slate-900); margin-bottom: 8px; }
+    .three-col .col p { font-size: 15px; color: var(--slate-600); line-height: 1.7; }
+    .formula-box { max-width: 760px; margin: 28px auto 0; padding: 18px 24px; text-align: center; background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: var(--radius); }
+    .formula-box .f-title { font-size: 13px; color: var(--slate-500); margin-bottom: 4px; }
+    .formula-box .f-eq { font-family: 'Source Serif 4', Georgia, serif; font-style: italic; font-size: 18px; color: var(--slate-800); }
+    .formula-box .f-note { font-size: 13px; color: var(--slate-500); margin-top: 4px; }
+    .lead { font-size: 17px; color: var(--slate-700); line-height: 1.75; max-width: 900px; margin: 0 auto 24px; text-align: center; }
+    .lead.left { text-align: left; }
+    .subhead { font-size: 22px; font-weight: 700; color: var(--slate-900); text-align: center; margin: 56px 0 12px; }
+    .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 28px 0 16px; }
+    .tab-btn { padding: 8px 18px; border-radius: 999px; border: none; background: var(--slate-100); color: var(--slate-800); font: inherit; font-size: 14px; cursor: pointer; transition: background .15s; }
+    .tab-btn:hover { background: var(--slate-200); }
+    .tab-btn[aria-selected="true"] { background: var(--blue-600); color: #fff; }
+    .chart-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 8px; }
+    .chart-box { background: #fff; border: 1px solid var(--slate-200); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .chart-box .chart-title { text-align: center; font-weight: 700; color: var(--slate-800); }
+    .chart-box .chart-sub { text-align: center; font-size: 13px; color: var(--slate-500); margin-bottom: 8px; }
+    .chart-note { text-align: center; font-size: 12px; color: var(--slate-400); margin-top: 8px; }
+    .table-note { text-align: center; font-size: 13px; color: var(--slate-500); margin: 10px auto 0; max-width: 900px; line-height: 1.6; }
+    .fig-cap { font-size: 14px; color: var(--slate-600); line-height: 1.65; text-align: center; max-width: 920px; margin: 14px auto 0; padding: 0 12px 16px; }
+    .fig-cap strong { color: var(--slate-800); }
+    .fig-cap strong.ev { color: #2563eb; }
+    .fig-plain { margin: 28px 0; }
+    .fig-plain img { width: 100%; height: auto; display: block; }
+    .fig-plain.bordered img { border: 1px solid var(--slate-100); border-radius: 12px; }
+    .results-table td.num { text-align: center; }
+    .results-table tbody tr.full td { color: var(--slate-500); }
+    .results-table tbody tr.our-method td.left { color: var(--blue-700); font-weight: 600; }
+    .results-table tbody td.sep, .results-table thead th.sep { border-right: 1px solid var(--slate-200); }
+    @media (max-width: 900px) { .three-col, .chart-grid, .result-stats { grid-template-columns: 1fr; } }
+    @media (max-width: 768px) { .hide-sm { display: none; } }
+
+  </style>
+</head>
+<body>
+
+  <!-- ===== Navigation ===== -->
+  <nav class="nav" id="nav">
+    <div class="nav-inner">
+      <div class="nav-title">ReSQue</div>
+      <div class="nav-links">
+        <a href="#abstract">Abstract</a>
+        <a href="#overview">Overview</a>
+        <a href="#results">Results</a>
+        <a href="#qualitative">Qualitative</a>
+        <a href="#analysis">Analysis</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ===== Hero ===== -->
+  <header class="hero">
+    <div class="container">
+      <h1><span class="highlight">ReSQue</span> <svg class="siren" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#f59e0b" stroke-width="4" stroke-linecap="round"><line x1="32" y1="4" x2="32" y2="11"/><line x1="11" y1="12" x2="16" y2="17"/><line x1="53" y1="12" x2="48" y2="17"/><line x1="3" y1="30" x2="10" y2="30"/><line x1="61" y1="30" x2="54" y2="30"/></g><path d="M16 46V34a16 16 0 0 1 32 0v12z" fill="#ef4444"/><path d="M22 34a10 10 0 0 1 8-9.8" fill="none" stroke="#fecaca" stroke-width="3.5" stroke-linecap="round"/><rect x="10" y="46" width="44" height="9" rx="2.5" fill="#475569"/><rect x="6" y="55" width="52" height="5" rx="2" fill="#334155"/></svg></h1>
+      <p class="hero-subtitle"><span class="g">Re</span>presentative <span class="g">S</span>urrogate <span class="g">Que</span>ry for<br>Streaming Video KV Cache Compression</p>
+      <div class="authors"><span>Anonymous authors</span></div>
+      <div class="hero-links">
+        <a href="#" class="hero-link secondary disabled" title="Coming soon" onclick="return false;"><i class="fas fa-file-pdf"></i> Paper</a>
+        <a href="#" class="hero-link secondary disabled" title="Coming soon" onclick="return false;"><i class="fas fa-book"></i> arXiv</a>
+        <a href="#" class="hero-link secondary disabled" title="Coming soon" onclick="return false;"><i class="fab fa-github"></i> Code</a>
+      </div>
+
+      <div class="demo-wrap">
+        <video controls autoplay loop muted playsinline preload="auto" poster="./figures/demo_poster.jpg" src="./demo.mp4"></video>
+        <p class="demo-caption"><strong>Same video, same question</strong> (Qwen2.5-VL-7B, LongVideoBench, a 19-minute video). Full KV prefills the whole video, 52K tokens, after the question is asked. InfiniPot-V and ReSQue process the stream with a fixed cache of about 6.5K tokens. ReSQue answers correctly like Full KV, while InfiniPot-V answers incorrectly.</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== TL;DR ===== -->
+  <section class="tldr">
+    <div class="container">
+      <div class="tldr-box fade-in">
+        <div class="tldr-label">TL;DR</div>
+        <div class="tldr-text">We present <em>ReSQue (Representative Surrogate Query)</em>, which learns a few reusable query vectors per attention head by matching the attention that future questions pay to the video. A single matrix product with these fixed queries scores the streaming KV cache &mdash; <strong>no extra forward pass</strong> &mdash; so it is more accurate than prior compressors at nearly the speed of a sliding window.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Abstract ===== -->
+  <section class="abstract-section" id="abstract">
+    <div class="container">
+      <div class="section-header fade-in"><div class="section-label">Abstract</div></div>
+      <div class="abstract-content fade-in">Streaming video understanding requires multimodal large language models (MLLMs) to compress growing KV caches before future questions are known, risking the loss of relevant information. We introduce <strong>ReSQue</strong> (<strong>Representative Surrogate Query</strong>), which directly learns reusable queries to preserve information needed by future questions. We define <em>oracle attention</em> as the attention averaged over possible future questions, whose highest-scoring tokens maximize expected attention retention for a fixed cache. Since this oracle is unavailable, ReSQue constructs <em>target attention</em> by averaging question attention for each calibration video and directly optimizes head-level query vectors to match its distribution. Once learned, these queries are reused across videos and compression rounds, scoring cached keys without additional model or scorer-network forward passes. We evaluate ReSQue on three MLLM backbones and four video QA benchmarks. ReSQue achieves the best or tied-best accuracy in 25 of 27 long-video settings. Further analyses demonstrate closer alignment with future-question attention and efficient streaming compression with low recurring computational overhead.</div>
+    </div>
+  </section>
+
+  <!-- ===== Overview ===== -->
+  <section class="insight-section" id="overview">
+    <div class="container">
+      <div class="section-header fade-in">
+        <div class="section-label">Method</div>
+        <h2 class="section-title">Overview</h2>
+      </div>
+      <p class="lead fade-in">In streaming video, the KV cache must be compressed <em>before</em> any question arrives. If the future questions were known, we would keep the visual tokens that they attend to most. ReSQue approximates this ideal with a small set of <strong>learned, fixed query vectors per attention head</strong>: they are fitted once per model and then reused for every video and every compression round.</p>
+      <div class="figure-container fade-in">
+        <img src="./figures/teaser.png" alt="Overview of ReSQue">
+        <div class="figure-caption"><strong>(a)</strong> ReSQue fits a few queries per attention head so that their attention matches the question-averaged attention on calibration videos. <strong>(b)</strong> During the stream, the fitted query is reused at every compression round and scores the cache without a forward pass. <strong>(c)</strong> MLVU accuracy at 6K against throughput (frames per second), averaged over three backbones.</div>
+      </div>
+      <div class="three-col fade-in">
+        <div class="col"><h4>1. Oracle attention</h4><p>Averaging the attention of all future questions over the cached visual tokens gives the <em>oracle attention</em>. Keeping its highest-scoring tokens maximizes the expected attention retained by a fixed-size cache.</p></div>
+        <div class="col"><h4>2. Fit queries to the target attention</h4><p>The oracle is unknown, so we build a <em>target attention</em> per calibration video by averaging the attention of its questions, and optimize <strong>S = 8</strong> query vectors per head to match that distribution with a KL divergence. The fit takes under two hours on one GPU.</p></div>
+        <div class="col"><h4>3. Reuse during streaming</h4><p>At every round the fixed queries score the cached keys with one batched matrix product &mdash; no model or scorer-network forward pass &mdash; and each KV head keeps its top-<em>B</em> tokens.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Results ===== -->
+  <section class="results-section" id="results">
+    <div class="container">
+      <div class="section-header fade-in">
+        <div class="section-label">Results</div>
+        <h2 class="section-title">Quantitative Results</h2>
+        <p class="section-subtitle">Under the same budget of about 6K, 3K and 1K visual tokens per head, ReSQue achieves the best or tied-best accuracy in 25 of the 27 long-video settings of three backbones, three benchmarks and three budgets. Its overall accuracy leads the strongest baseline, TriAttention, by <strong>0.4 to 3.0 points</strong>, and at 6K it matches the uncompressed model on Qwen2.5-VL.</p>
+      </div>
+
+      <div class="result-stats fade-in">
+        <div class="stat-card"><div class="stat-number">25 / 27</div><div class="stat-label">long-video settings with the best or tied-best accuracy</div></div><div class="stat-card"><div class="stat-number">58&ndash;65</div><div class="stat-label">frames per second, about 96% of a sliding window (SWA)</div></div><div class="stat-card"><div class="stat-number">0.11 s</div><div class="stat-label">to the first token at every stream length (Full KV: 1.0&ndash;12.8 s)</div></div><div class="stat-card"><div class="stat-number">&lt; 2 h</div><div class="stat-label">to fit the queries once per model on one GPU</div></div>
+      </div>
+
+      <div class="chart-legend fade-in" id="chart-legend"></div>
+      <div class="chart-grid fade-in" id="line-charts"></div>
+      <div class="tabs fade-in" role="tablist" id="backbone-tabs"></div>
+      <div class="table-wrapper fade-in"><table class="results-table" id="main-table"></table></div>
+      <p class="table-note">Accuracy (%) at 6K / 3K / 1K visual tokens per head. MLVU: average over task groups; Video-MME: medium and long videos; LongVideoBench: average over the four video-length groups; Overall: mean of the three. <strong>Bold</strong>: best, <u>underline</u>: second best (Full KV excluded).</p>
+
+      <h3 class="subhead">Efficiency</h3>
+      <p class="lead">Because the queries are fixed, scoring needs no forward pass: a compression round of ReSQue is close to that of SWA, which scores nothing, while it is 1.1&ndash;5.9&times; faster than the other compressors on Qwen2.5-VL.</p>
+      <div class="chart-box fade-in">
+        <div class="chart-sub">Frames processed per second at 6K (6-frame rounds) &mdash; <span id="fps-backbone"></span></div>
+        <div style="height:340px"><canvas id="fps-chart"></canvas></div>
+        <div class="chart-note">Every method is timed with 6-frame chunks (HERMES keeps its 16-frame chunks for accuracy but is timed with 6 frames here). Hover a bar for the round latency.</div>
+      </div>
+      <div class="figure-container fade-in">
+        <img src="./figures/efficiency.png" alt="Cost of streaming compression">
+        <div class="figure-caption"><strong>Cost of streaming compression</strong> on Qwen2.5-VL (Video-MME videos of at least 45 minutes, one RTX PRO 6000). (a) Latency of one compression round on a 6-frame chunk at 6K. (b) Peak GPU memory and (c) time from the question to the first token, as the stream grows. Full KV prefills the whole stream after the question.</div>
+      </div>
+
+      <h3 class="subhead">Streaming Benchmark: VStream-QA</h3>
+      <p class="lead">When questions arrive while the stream is playing, ReSQue is the most accurate over all questions on Qwen2.5-VL and LLaVA-OV, and ties TriAttention on Qwen3-VL.</p>
+      <div class="table-wrapper fade-in"><table class="results-table" id="stream-table"></table></div>
+      <p class="table-note">Accuracy (%) at about 6K tokens per head on the ego-centric (Ego) and movie (Mov.) splits and on all questions; open-ended answers are judged by an LLM (gpt-5-mini).</p>
+    </div>
+  </section>
+
+  <!-- ===== Qualitative ===== -->
+  <section class="method-section" id="qualitative">
+    <div class="container">
+      <div class="section-header fade-in">
+        <div class="section-label">Qualitative</div>
+        <h2 class="section-title">Qualitative Examples</h2>
+        <p class="section-subtitle">We draw the patches that each query keeps in one head when the question arrives. ReSQue keeps more of the <strong class="ev">evidence frames</strong> (blue) that the question actually reads.</p>
+      </div>
+      <div class="figure-container fade-in">
+        <img src="./figures/qualitative.png" alt="Qualitative example, MLVU Qwen3-VL">
+        <div class="figure-caption">MLVU, Qwen3-VL, 6K tokens per head (layer 26, KV head 6). The blue frames lie in the evidence clip (3:55&ndash;4:05), which receives 46% of the question's attention on the uncompressed cache but spans only 2.5% of the frames. ReSQue keeps the most of the evidence frames and is the only method to answer correctly.</div>
+      </div>
+      <div class="figure-container fade-in">
+        <img src="./figures/qual_llavaov.png" alt="Qualitative example, MLVU LLaVA-OV" loading="lazy">
+        <div class="figure-caption">MLVU, LLaVA-OV, 6K tokens per head (layer 16, KV head 0). The evidence clip (7:45&ndash;8:07) receives 51% of the question's attention but spans 5.0% of the frames. ReSQue keeps 30% of the patches of the evidence frames, against 10% and 8%; all three methods answer correctly.</div>
+      </div>
+      <div class="figure-container fade-in">
+        <img src="./figures/qual_lvb_qwen3vl.png" alt="Qualitative example, LongVideoBench Qwen3-VL" loading="lazy">
+        <div class="figure-caption">LongVideoBench, Qwen3-VL, 6K tokens per head (layer 23, KV head 2). The moment the question refers to (about 15:40) receives 14% of the attention but spans 0.5% of the frames. ReSQue keeps 32% of its patches, against 10% for InfiniPot-V and 19% for TriAttention; InfiniPot-V and ReSQue answer correctly, TriAttention does not.</div>
+      </div>
+      <div class="figure-container fade-in">
+        <img src="./figures/qual_lvb_qwen25vl.png" alt="Qualitative example, LongVideoBench Qwen2.5-VL" loading="lazy">
+        <div class="figure-caption">LongVideoBench, Qwen2.5-VL, 6K tokens per head (layer 14, KV head 0). The blue frame is the moment the question refers to (about 0:20). ReSQue keeps 76% of its patches in this head, against 4% and 41%, and is the only method to answer correctly.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Analysis ===== -->
+  <section class="viewbench-section" id="analysis">
+    <div class="container">
+      <div class="section-header fade-in">
+        <div class="section-label">Analysis</div>
+        <h2 class="section-title">Analysis</h2>
+        <p class="section-subtitle">Why can a single fitted query stand in for questions it has never seen?</p>
+      </div>
+      <div class="three-col fade-in">
+        <div class="col"><h4>Closer to the questions</h4><p>The attention induced by ReSQue is the closest to the question-averaged attention (lowest KL) on every backbone, and it is the most accurate of the deployable queries. Across queries, a lower KL goes with a higher accuracy (Spearman 0.94 on the Qwen models).</p></div>
+        <div class="col"><h4>Reuse instead of recompute</h4><p>Recomputing the query of a text prompt at every round brings no consistent gain over computing it once (&minus;1.6 to +1.2 points). A learned soft token or scorer network adds overhead: ReSQue is 1.3&ndash;1.4&times; and 2.1&ndash;5.2&times; faster and 0.5&ndash;1.5 / 0.2&ndash;2.3 points more accurate.</p></div>
+        <div class="col"><h4>Fitting beats averaging</h4><p>TriAttention and Expected Attention estimate importance from query statistics. Fitting the queries to the attention itself yields substantially closer alignment, even when the same calibration questions are used.</p></div>
+      </div>
+      <div class="figure-container fade-in">
+        <img src="./figures/surrogate_queries.png" alt="Surrogate queries: closeness to the questions and accuracy">
+        <div class="figure-caption"><strong>Surrogate queries: closeness to the questions and accuracy.</strong> Forward KL to the question-averaged attention (x, reversed) against MLVU accuracy at 6K (y). Dashed: the real question, unknown to the compressor. Right of the dotted line: oracles that use each video's own questions.</div>
+      </div>
+
+      <h3 class="subhead">Calibration Data and Number of Vectors</h3>
+      <div class="figure-container fade-in">
+        <div class="fig-row">
+          <img src="./figures/calib_source.png" alt="Calibration source">
+          <img src="./figures/calib_size.png" alt="Calibration size">
+          <img src="./figures/num_vectors.png" alt="Number of vectors per head">
+        </div>
+        <div class="figure-caption"><strong>Calibration data and number of vectors.</strong> Left, source: ReSQue fitted on 100 samples of each source, averaged over the backbones; closer to the questions is to the right. Middle, size: fits on the first <em>N</em> NExT-QA videos on Qwen2.5-VL (<em>N</em> next to each point; <em>N</em> = 570 is the ReSQue of the main experiments). Right: number of query vectors per head <em>S</em>, KL on 349 MLVU videos and MLVU accuracy at 6K; ReSQue uses <em>S</em> = 8 (shaded). Dashed: DESCRIBE.</div>
+      </div>
+      <div class="three-col fade-in">
+        <div class="col"><h4>Calibration source</h4><p>The calibration set pairs videos with questions, as the model meets them at inference. Both video sources (NExT-QA and TempCompass) are closer to the target attention than DESCRIBE (KL about 0.4 against 0.73) and more accurate, whereas the text corpora (FineWeb and Wikipedia) are farther from it than DESCRIBE and only slightly more accurate.</p></div>
+        <div class="col"><h4>Calibration size</h4><p>Ten NExT-QA videos already close 84% of the KL distance from DESCRIBE to the fit on all 570 videos. From 10 to 100 videos the accuracy stays nearly flat while the KL keeps falling slowly, and all 570 videos add 0.8 points: a small calibration set suffices.</p></div>
+        <div class="col"><h4>Number of vectors</h4><p>The KL decreases with every added vector on all three backbones and is nearly saturated by <em>S</em> = 8. The 8 vectors of a head do not collapse into one (mean pairwise cosine about 0.8, against 0.99 at the start), and <em>S</em> = 8 improves the accuracy over <em>S</em> = 1 on every backbone, while <em>S</em> = 16 is not consistently better.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Footer ===== -->
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2026 ReSQue</p>
+    </div>
+  </footer>
+
+  <script src="./data.js"></script>
+  <script>
+    // nav scroll effect + fade-in on scroll (?static: show everything and disable animations, for screenshots)
+    const STATIC = location.search.includes('static');
+    const nav = document.getElementById('nav');
+    window.addEventListener('scroll', () => nav.classList.toggle('scrolled', window.scrollY > 10));
+    if (STATIC) { document.querySelectorAll('.fade-in').forEach(el => el.classList.add('visible')); }
+    else {
+      const observer = new IntersectionObserver((entries) => { entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); }); }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+      document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+    }
+  </script>
+  <script>
+    const D = window.RESQUE_DATA;
+    const MODELS = ['Qwen2.5-VL-7B', 'Qwen3-VL-8B', 'LLaVA-OV-7B'];
+    const BENCH = ['MLVU', 'Video-MME', 'LongVideoBench', 'Overall'];
+    const BUDGETS = ['6K', '3K', '1K'];
+    const OURS = 'ReSQue (Ours)';
+    let current = MODELS[0];
+    if (location.search.includes('static')) Chart.defaults.animation = false;
+
+    // ---------- helpers
+    const r1 = (x) => Math.round(x * 10) / 10;
+    function marks(rows, bi, k) {
+      const v = [...new Set(rows.filter(r => r.method !== 'Full KV').map(r => r1(r.vals[bi][k])))].sort((a, b) => b - a);
+      return { best: v[0], second: v[1] };
+    }
+    function cls(x, m, extra) {
+      const c = r1(x) === m.best ? 'best' : (r1(x) === m.second ? 'second-best' : '');
+      return `class="num ${c} ${extra || ''}"`;
+    }
+
+    // ---------- main table
+    function renderMain() {
+      const rows = D.main[current];
+      const M = BENCH.map((_, bi) => BUDGETS.map((_, k) => marks(rows, bi, k)));
+      let h = '<thead><tr><th class="left" rowspan="2" style="min-width:140px;">Method</th>' +
+        BENCH.map(b => `<th class="group-header sep" colspan="3">${b}</th>`).join('') +
+        '</tr><tr>' + BENCH.map(() => BUDGETS.map((b, k) => `<th class="${k === 2 ? 'sep' : ''}">${b}</th>`).join('')).join('') +
+        '</tr></thead><tbody>';
+      rows.forEach(r => {
+        const ours = r.method === OURS, full = r.method === 'Full KV';
+        h += `<tr class="${ours ? 'our-method' : (full ? 'full' : '')}"><td class="left">${r.method}</td>`;
+        BENCH.forEach((_, bi) => {
+          if (full) { h += `<td class="num sep" colspan="3">${r.vals[bi][0].toFixed(1)}</td>`; return; }
+          BUDGETS.forEach((_, k) => { h += `<td ${cls(r.vals[bi][k], M[bi][k], k === 2 ? 'sep' : '')}>${r.vals[bi][k].toFixed(1)}</td>`; });
+        });
+        h += '</tr>';
+      });
+      document.getElementById('main-table').innerHTML = h + '</tbody>';
+    }
+
+    // ---------- VStream-QA table
+    function renderStream() {
+      const rows = D.stream.rows;
+      const cols = D.stream.models.length * 3;
+      const best = [], second = [];
+      for (let c = 0; c < cols; c++) {
+        const v = [...new Set(rows.map(r => r1(r.vals[c])))].sort((a, b) => b - a);
+        best.push(v[0]); second.push(v[1]);
+      }
+      let h = '<thead><tr><th class="left" rowspan="2" style="min-width:140px;">Method</th>' +
+        D.stream.models.map(m => `<th class="group-header sep" colspan="3">${m}</th>`).join('') +
+        '</tr><tr>' + D.stream.models.map(() => ['Ego', 'Mov.', 'All'].map((x, k) => `<th class="${k === 2 ? 'sep' : ''}">${x}</th>`).join('')).join('') + '</tr></thead><tbody>';
+      rows.forEach(r => {
+        const ours = r.method === OURS;
+        h += `<tr class="${ours ? 'our-method' : ''}"><td class="left">${r.method}</td>`;
+        r.vals.forEach((x, c) => {
+          const k = r1(x) === best[c] ? 'best' : (r1(x) === second[c] ? 'second-best' : '');
+          h += `<td class="num ${k} ${c % 3 === 2 ? 'sep' : ''}">${x.toFixed(1)}</td>`;
+        });
+        h += '</tr>';
+      });
+      document.getElementById('stream-table').innerHTML = h + '</tbody>';
+    }
+
+    // ---------- accuracy-vs-budget line charts (overall accuracy), one per backbone
+    const LINE_STYLE = {
+      [OURS]: { color: '#2563eb', width: 4, z: 10 }, 'TriAttention': { color: '#f59e0b', width: 2, z: 5 },
+      'InfiniPot-V': { color: '#10b981', width: 2, z: 4 }, 'SWA': { color: '#94a3b8', width: 1.5, z: 1 }
+    };
+    function renderLegend() {
+      const others = D.main[MODELS[0]].map(r => r.method).filter(n => n !== 'Full KV' && !LINE_STYLE[n]);
+      const items = [[OURS, LINE_STYLE[OURS].color, ''], ['TriAttention', LINE_STYLE['TriAttention'].color, ''], ['InfiniPot-V', LINE_STYLE['InfiniPot-V'].color, ''],
+                     ['SWA', LINE_STYLE['SWA'].color, ''], ['Other baselines (' + others.join(', ') + ')', '#cbd5e1', ''], ['Full KV', '#0f172a', 'dash']];
+      document.getElementById('chart-legend').innerHTML = items.map(([n, c, d]) => `<span class="item"><span class="sw ${d}" style="border-top-color:${c}"></span>${n}</span>`).join('');
+    }
+    function renderLines() {
+      const box = document.getElementById('line-charts');
+      MODELS.forEach(m => {
+        const wrap = document.createElement('div');
+        wrap.className = 'chart-box';
+        wrap.innerHTML = `<div class="chart-title">${m}</div><div class="chart-sub">Overall accuracy vs. budget</div><div style="height:300px"><canvas></canvas></div>`;
+        box.appendChild(wrap);
+        const rows = D.main[m], full = rows.find(r => r.method === 'Full KV').vals[3][0];
+        const labels = ['1K', '3K', '6K'];
+        const ds = rows.filter(r => r.method !== 'Full KV').map(r => {
+          const st = LINE_STYLE[r.method] || { color: '#cbd5e1', width: 1.2, z: 2 };
+          return { label: r.method, data: [...r.vals[3]].reverse(), borderColor: st.color, backgroundColor: st.color, borderWidth: st.width,
+                   pointRadius: r.method === OURS ? 5 : 2.5, tension: 0.15, order: 20 - st.z };
+        });
+        ds.push({ label: 'Full KV', data: [full, full, full], borderColor: '#0f172a', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, order: 30 });
+        new Chart(wrap.querySelector('canvas'), {
+          type: 'line', data: { labels, datasets: ds },
+          options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: false },
+            plugins: { legend: { display: false } },
+            scales: { y: { title: { display: true, text: 'Accuracy (%)' }, grid: { color: '#e2e8f0' } }, x: { title: { display: true, text: 'Visual tokens per head' }, grid: { display: false } } } }
+        });
+      });
+    }
+
+    // ---------- FPS bar chart (selected backbone)
+    let fpsChart;
+    function renderFps() {
+      document.getElementById('fps-backbone').textContent = current;
+      const names = Object.keys(D.fps).sort((a, b) => D.fps[b][current].fps - D.fps[a][current].fps);
+      const data = names.map(n => D.fps[n][current].fps);
+      const colors = names.map(n => n === OURS ? '#3b82f6' : (n === 'SWA' ? '#64748b' : '#94a3b8'));
+      if (fpsChart) fpsChart.destroy();
+      fpsChart = new Chart(document.getElementById('fps-chart'), {
+        type: 'bar', data: { labels: names, datasets: [{ data, backgroundColor: colors, borderRadius: 4 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.parsed.x.toFixed(1)} FPS (${(D.fps[c.label][current].ms6k * 1000).toFixed(0)} ms / round)` } } },
+          scales: { x: { title: { display: true, text: 'Frames per second' }, grid: { color: '#e2e8f0' } }, y: { grid: { display: false } } } }
+      });
+    }
+
+    // ---------- backbone tabs (table + FPS chart)
+    function renderTabs() {
+      const box = document.getElementById('backbone-tabs');
+      box.innerHTML = MODELS.map(m => `<button role="tab" class="tab-btn" aria-selected="${m === current}" data-m="${m}">${m}</button>`).join('');
+      box.querySelectorAll('button').forEach(b => b.onclick = () => { current = b.dataset.m; renderTabs(); renderMain(); renderFps(); });
+    }
+
+    renderLegend(); renderLines(); renderTabs(); renderMain(); renderStream(); renderFps();
+
+  </script>
+</body>
+</html>
