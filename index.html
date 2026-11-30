@@ -14,14 +14,14 @@
 
     /* ===== CSS Custom Properties ===== */
     :root {
-      --blue-50: #eff6ff;
-      --blue-100: #dbeafe;
-      --blue-200: #bfdbfe;
-      --blue-500: #3b82f6;
-      --blue-600: #2563eb;
-      --blue-700: #1d4ed8;
-      --blue-800: #1e40af;
-      --blue-900: #1e3a8a;
+      --blue-50: #f5faea;
+      --blue-100: #e6f3c6;
+      --blue-200: #d1e98f;
+      --blue-500: #76b900;
+      --blue-600: #5e9400;
+      --blue-700: #4a7500;
+      --blue-800: #3a5c00;
+      --blue-900: #2b4400;
       --green-50: #f0fdf4;
       --green-100: #dcfce7;
       --green-500: #22c55e;
@@ -150,7 +150,7 @@
       letter-spacing: -0.02em;
     }
     .hero h1 .highlight {
-      background: linear-gradient(135deg, var(--blue-600), #7c3aed);
+      background: linear-gradient(135deg, var(--blue-600), #3f6600);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -255,7 +255,7 @@
       padding: 48px 0;
     }
     .tldr-box {
-      background: linear-gradient(135deg, var(--blue-600), #6366f1);
+      background: linear-gradient(135deg, var(--blue-600), #3f6600);
       border-radius: var(--radius);
       padding: 32px 40px;
       color: white;
@@ -719,7 +719,7 @@
       margin-bottom: 14px;
     }
     .task-card:nth-child(1) .task-icon { background: var(--blue-100); color: var(--blue-600); }
-    .task-card:nth-child(2) .task-icon { background: #ede9fe; color: #7c3aed; }
+    .task-card:nth-child(2) .task-icon { background: #e6f3c6; color: #3f6600; }
     .task-card:nth-child(3) .task-icon { background: var(--amber-100); color: #d97706; }
     .task-card h4 {
       font-size: 15px;
@@ -762,7 +762,7 @@
       font-size: 36px;
       font-weight: 800;
       letter-spacing: -0.02em;
-      background: linear-gradient(135deg, var(--blue-600), #7c3aed);
+      background: linear-gradient(135deg, var(--blue-600), #3f6600);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -1062,7 +1062,7 @@
     }
   
 
-    /* ===== ReSQue additions ===== */
+    /* ===== ReSQue additions (on top of the Token Warping template) ===== */
     .authors sup, .affiliation sup { font-size: 0.7em; margin-left: 1px; }
     .demo-wrap { max-width: 1000px; margin: 8px auto 0; }
     .demo-wrap video { width: 100%; border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--slate-200); background: var(--slate-100); display: block; }
@@ -1079,7 +1079,7 @@
     .chart-legend .item { display: inline-flex; align-items: center; gap: 7px; }
     .chart-legend .sw { display: inline-block; width: 24px; height: 0; border-top: 4px solid; border-radius: 2px; }
     .chart-legend .sw.dash { border-top-style: dashed; border-top-width: 2px; }
-    .hero-subtitle .g { color: var(--blue-600); }
+    .hero-subtitle .g { color: #76b900; }
     .fig-row { display: grid; grid-template-columns: 0.81fr 1.06fr 2.08fr; align-items: end; gap: 12px; padding: 18px 16px 6px; }
     .fig-row img { width: 100%; height: auto; display: block; margin: 0; }
     @media (max-width: 768px) { .fig-row { grid-template-columns: 1fr; } }
@@ -1131,6 +1131,7 @@
         <a href="#results">Results</a>
         <a href="#qualitative">Qualitative</a>
         <a href="#analysis">Analysis</a>
+        <a href="#citation">Citation</a>
       </div>
     </div>
   </nav>
@@ -1140,11 +1141,22 @@
     <div class="container">
       <h1><span class="highlight">ReSQue</span> <svg class="siren" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#f59e0b" stroke-width="4" stroke-linecap="round"><line x1="32" y1="4" x2="32" y2="11"/><line x1="11" y1="12" x2="16" y2="17"/><line x1="53" y1="12" x2="48" y2="17"/><line x1="3" y1="30" x2="10" y2="30"/><line x1="61" y1="30" x2="54" y2="30"/></g><path d="M16 46V34a16 16 0 0 1 32 0v12z" fill="#ef4444"/><path d="M22 34a10 10 0 0 1 8-9.8" fill="none" stroke="#fecaca" stroke-width="3.5" stroke-linecap="round"/><rect x="10" y="46" width="44" height="9" rx="2.5" fill="#475569"/><rect x="6" y="55" width="52" height="5" rx="2" fill="#334155"/></svg></h1>
       <p class="hero-subtitle"><span class="g">Re</span>presentative <span class="g">S</span>urrogate <span class="g">Que</span>ry for<br>Streaming Video KV Cache Compression</p>
-      <div class="authors"><span>Anonymous authors</span></div>
+      <div class="authors">
+        <span><a href="https://choidaedae.github.io" target="_blank">Daehyeon Choi</a><sup>1</sup></span>
+        <span><a href="https://sang-w00.github.io" target="_blank">Sangwoo Youn</a><sup>1</sup></span>
+        <span><a href="https://charlieppark.kr" target="_blank">Chanho Park</a><sup>1</sup></span>
+        <span><a href="https://jh27kim.github.io/" target="_blank">Jaihoon Kim</a><sup>1</sup></span>
+        <span><a href="https://phillipinseoul.github.io" target="_blank">Phillip Y. Lee</a><sup>1</sup></span>
+        <div class="br"></div>
+        <span><a href="https://byungkwanlee.github.io/ByungKwanLee-CV/" target="_blank">Byung-Kwan Lee</a><sup>2</sup></span>
+        <span><a href="https://mhsung.github.io" target="_blank">Minhyuk Sung</a><sup>1</sup></span>
+      </div>
+      <div class="affiliation"><sup>1</sup>KAIST &nbsp;&nbsp; <sup>2</sup>NVIDIA</div>
       <div class="hero-links">
-        <a href="#" class="hero-link secondary disabled" title="Coming soon" onclick="return false;"><i class="fas fa-file-pdf"></i> Paper</a>
+        <a href="ReSQue.pdf" class="hero-link primary" target="_blank"><i class="fas fa-file-pdf"></i> Paper</a>
         <a href="#" class="hero-link secondary disabled" title="Coming soon" onclick="return false;"><i class="fas fa-book"></i> arXiv</a>
         <a href="#" class="hero-link secondary disabled" title="Coming soon" onclick="return false;"><i class="fab fa-github"></i> Code</a>
+        <a href="#citation" class="hero-link secondary" id="copy-bib-top"><i class="fas fa-quote-right"></i> BibTeX</a>
       </div>
 
       <div class="demo-wrap">
@@ -1216,7 +1228,7 @@
       <div class="chart-box fade-in">
         <div class="chart-sub">Frames processed per second at 6K (6-frame rounds) &mdash; <span id="fps-backbone"></span></div>
         <div style="height:340px"><canvas id="fps-chart"></canvas></div>
-        <div class="chart-note">Every method is timed with 6-frame chunks (HERMES keeps its 16-frame chunks for accuracy but is timed with 6 frames here). Hover a bar for the round latency.</div>
+        <div class="chart-note">Every method is timed with 6-frame chunks (HERMES keeps its 16-frame chunks for accuracy but is timed with 6 frames here). Hover a bar for the round latency. Hatched bar: SWA, which scores no token.</div>
       </div>
       <div class="figure-container fade-in">
         <img src="./figures/efficiency.png" alt="Cost of streaming compression">
@@ -1292,10 +1304,33 @@
     </div>
   </section>
 
+  <!-- ===== Citation ===== -->
+  <section class="citation-section" id="citation">
+    <div class="container">
+      <div class="section-header fade-in">
+        <div class="section-label">Citation</div>
+        <h2 class="section-title">BibTeX</h2>
+      </div>
+      <div class="bibtex-box fade-in">
+        <button class="copy-btn" id="copy-bib"><i class="fas fa-copy"></i> Copy</button>
+        <pre id="bibtex">@article{choi2026resque,
+  title   = {ReSQue: Representative Surrogate Query for Streaming Video KV Cache Compression},
+  author  = {Choi, Daehyeon and Youn, Sangwoo and Park, Chanho and Kim, Jaihoon and Lee, Phillip Y. and Lee, Byung-Kwan and Sung, Minhyuk},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== Footer ===== -->
   <footer class="footer">
     <div class="container">
-      <p>&copy; 2026 ReSQue</p>
+      <p>
+        &copy; 2026 ReSQue &middot;
+        <a href="https://kaist.ac.kr" target="_blank">KAIST</a> &middot;
+        Website template adapted from the <a href="https://github.com/Token-Warping-MLLM/Token-Warping-MLLM.github.io" target="_blank">Token Warping</a> project page
+      </p>
     </div>
   </footer>
 
@@ -1377,8 +1412,8 @@
 
     // ---------- accuracy-vs-budget line charts (overall accuracy), one per backbone
     const LINE_STYLE = {
-      [OURS]: { color: '#2563eb', width: 4, z: 10 }, 'TriAttention': { color: '#f59e0b', width: 2, z: 5 },
-      'InfiniPot-V': { color: '#10b981', width: 2, z: 4 }, 'SWA': { color: '#94a3b8', width: 1.5, z: 1 }
+      [OURS]: { color: '#76b900', width: 4, z: 10 }, 'TriAttention': { color: '#f59e0b', width: 2, z: 5 },
+      'InfiniPot-V': { color: '#6366f1', width: 2, z: 4 }, 'SWA': { color: '#94a3b8', width: 1.5, z: 1 }
     };
     function renderLegend() {
       const others = D.main[MODELS[0]].map(r => r.method).filter(n => n !== 'Full KV' && !LINE_STYLE[n]);
@@ -1416,10 +1451,14 @@
       document.getElementById('fps-backbone').textContent = current;
       const names = Object.keys(D.fps).sort((a, b) => D.fps[b][current].fps - D.fps[a][current].fps);
       const data = names.map(n => D.fps[n][current].fps);
-      const colors = names.map(n => n === OURS ? '#3b82f6' : (n === 'SWA' ? '#64748b' : '#94a3b8'));
+      const hatch = (c) => { const k = document.createElement('canvas'); k.width = k.height = 8; const g = k.getContext('2d');
+        g.fillStyle = '#f1f5f9'; g.fillRect(0, 0, 8, 8); g.strokeStyle = c; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(-2, 10); g.lineTo(10, -2); g.moveTo(-2, 2); g.lineTo(2, -2); g.moveTo(6, 10); g.lineTo(10, 6); g.stroke();
+        return g.createPattern(k, 'repeat'); };
+      const colors = names.map(n => n === OURS ? '#76b900' : (n === 'SWA' ? hatch('#64748b') : '#94a3b8'));
       if (fpsChart) fpsChart.destroy();
       fpsChart = new Chart(document.getElementById('fps-chart'), {
-        type: 'bar', data: { labels: names, datasets: [{ data, backgroundColor: colors, borderRadius: 4 }] },
+        type: 'bar', data: { labels: names, datasets: [{ data, backgroundColor: colors, borderRadius: 4, borderColor: names.map(n => n === 'SWA' ? '#64748b' : 'transparent'), borderWidth: names.map(n => n === 'SWA' ? 1 : 0) }] },
         options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
           plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.parsed.x.toFixed(1)} FPS (${(D.fps[c.label][current].ms6k * 1000).toFixed(0)} ms / round)` } } },
           scales: { x: { title: { display: true, text: 'Frames per second' }, grid: { color: '#e2e8f0' } }, y: { grid: { display: false } } } }
@@ -1432,6 +1471,12 @@
       box.innerHTML = MODELS.map(m => `<button role="tab" class="tab-btn" aria-selected="${m === current}" data-m="${m}">${m}</button>`).join('');
       box.querySelectorAll('button').forEach(b => b.onclick = () => { current = b.dataset.m; renderTabs(); renderMain(); renderFps(); });
     }
+
+    // ---------- BibTeX copy
+    document.getElementById('copy-bib').onclick = (e) => {
+      const btn = e.currentTarget, html = btn.innerHTML;
+      navigator.clipboard.writeText(document.getElementById('bibtex').innerText).then(() => { btn.innerHTML = 'Copied!'; setTimeout(() => btn.innerHTML = html, 2000); });
+    };
 
     renderLegend(); renderLines(); renderTabs(); renderMain(); renderStream(); renderFps();
 
