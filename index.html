@@ -1104,6 +1104,21 @@
     .chart-box .chart-sub { text-align: center; font-size: 13px; color: var(--slate-500); margin-bottom: 8px; }
     .chart-note { text-align: center; font-size: 12px; color: var(--slate-400); margin-top: 8px; }
     .table-note { text-align: center; font-size: 13px; color: var(--slate-500); margin: 10px auto 0; max-width: 900px; line-height: 1.6; }
+    /* ===== Qualitative carousel ===== */
+    .carousel { position: relative; max-width: 1000px; margin: 0 auto; outline: none; }
+    .car-viewport { overflow: hidden; border-radius: var(--radius); border: 1px solid var(--slate-200); box-shadow: var(--shadow); background: #fff; transition: height .35s ease; }
+    .car-track { display: flex; align-items: flex-start; transition: transform .45s ease; will-change: transform; }
+    .slide { flex: 0 0 100%; min-width: 0; margin: 0; }
+    .slide img { width: calc(100% - 32px); display: block; margin: 16px auto 0; height: auto; }
+    .slide .figure-caption { padding: 14px 32px 20px; font-size: 14px; color: var(--slate-600); line-height: 1.65; text-align: center; }
+    .car-btn { position: absolute; top: 40%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--slate-200); background: rgba(255,255,255,.95); color: var(--slate-800); font-size: 26px; line-height: 1; cursor: pointer; box-shadow: var(--shadow-md); display: flex; align-items: center; justify-content: center; padding: 0 0 3px; }
+    .car-btn:hover { background: var(--blue-50); color: var(--blue-700); }
+    .car-btn.prev { left: -21px; } .car-btn.next { right: -21px; }
+    .car-dots { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+    .car-dot { width: 10px; height: 10px; border-radius: 50%; border: none; padding: 0; background: var(--slate-300); cursor: pointer; transition: background .2s, transform .2s; }
+    .car-dot[aria-selected="true"] { background: var(--blue-600); transform: scale(1.25); }
+    @media (max-width: 1060px) { .car-btn.prev { left: 6px; } .car-btn.next { right: 6px; } }
+    @media (max-width: 768px) { .slide .figure-caption { padding: 12px 16px 16px; } }
     .bibtex-box pre { white-space: pre-wrap; word-break: break-word; }
     .fig-cap { font-size: 14px; color: var(--slate-600); line-height: 1.65; text-align: center; max-width: 920px; margin: 14px auto 0; padding: 0 12px 16px; }
     .fig-cap strong { color: var(--slate-800); }
@@ -1156,7 +1171,7 @@
       <div class="hero-links">
         <a href="ReSQue.pdf" class="hero-link primary" target="_blank"><i class="fas fa-file-pdf"></i> Paper</a>
         <a href="#" class="hero-link secondary disabled" title="Coming soon" onclick="return false;"><i class="fas fa-book"></i> arXiv</a>
-        <a href="#" class="hero-link secondary disabled" title="Coming soon" onclick="return false;"><i class="fab fa-github"></i> Code</a>
+        <a href="https://github.com/KAIST-Visual-AI-Group/ReSQue" class="hero-link secondary" target="_blank"><i class="fab fa-github"></i> Code</a>
         <a href="#citation" class="hero-link secondary" id="copy-bib-top"><i class="fas fa-quote-right"></i> BibTeX</a>
       </div>
 
@@ -1251,21 +1266,30 @@
         <h2 class="section-title">Qualitative Examples</h2>
         <p class="section-subtitle">We draw the patches that each query keeps in one head when the question arrives. ReSQue keeps more of the <strong class="ev">evidence frames</strong> (blue) that the question actually reads.</p>
       </div>
-      <div class="figure-container fade-in">
-        <img src="./figures/qualitative.png" alt="Qualitative example, MLVU Qwen3-VL">
-        <div class="figure-caption">MLVU, Qwen3-VL, 6K (layer 26, KV head 6). The blue evidence clip (3:55&ndash;4:05) spans 2.5% of the frames but receives 46% of the question&rsquo;s attention; ReSQue keeps the most of it and is the only method to answer correctly.</div>
-      </div>
-      <div class="figure-container fade-in">
-        <img src="./figures/qual_llavaov.png" alt="Qualitative example, MLVU LLaVA-OV" loading="lazy">
-        <div class="figure-caption">MLVU, LLaVA-OV, 6K (layer 16, KV head 0). The evidence clip (7:45&ndash;8:07) spans 5.0% of the frames but receives 51% of the attention. ReSQue keeps 30% of its patches, against 10% and 8%; all three methods answer correctly.</div>
-      </div>
-      <div class="figure-container fade-in">
-        <img src="./figures/qual_lvb_qwen3vl.png" alt="Qualitative example, LongVideoBench Qwen3-VL" loading="lazy">
-        <div class="figure-caption">LongVideoBench, Qwen3-VL, 6K (layer 23, KV head 2). The referenced moment (about 15:40) spans 0.5% of the frames but receives 14% of the attention. ReSQue keeps 32% of its patches, against 10% for InfiniPot-V and 19% for TriAttention; InfiniPot-V and ReSQue answer correctly, TriAttention does not.</div>
-      </div>
-      <div class="figure-container fade-in">
-        <img src="./figures/qual_lvb_qwen25vl.png" alt="Qualitative example, LongVideoBench Qwen2.5-VL" loading="lazy">
-        <div class="figure-caption">LongVideoBench, Qwen2.5-VL, 6K (layer 14, KV head 0). The blue frame is the referenced moment (about 0:20). ReSQue keeps 76% of its patches in this head, against 4% and 41%, and is the only method to answer correctly.</div>
+      <div class="carousel fade-in" id="qual-carousel" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Qualitative examples">
+        <div class="car-viewport">
+          <div class="car-track">
+          <figure class="slide" aria-roledescription="slide" aria-label="1 of 4">
+            <img src="./figures/qualitative.png" alt="Qualitative example, MLVU Qwen3-VL">
+            <figcaption class="figure-caption">MLVU, Qwen3-VL, 6K (layer 26, KV head 6). The blue evidence clip (3:55&ndash;4:05) spans 2.5% of the frames but receives 46% of the question&rsquo;s attention; ReSQue keeps the most of it and is the only method to answer correctly.</figcaption>
+          </figure>
+          <figure class="slide" aria-roledescription="slide" aria-label="2 of 4">
+            <img src="./figures/qual_llavaov.png" alt="Qualitative example, MLVU LLaVA-OV" loading="lazy">
+            <figcaption class="figure-caption">MLVU, LLaVA-OV, 6K (layer 16, KV head 0). The evidence clip (7:45&ndash;8:07) spans 5.0% of the frames but receives 51% of the attention. ReSQue keeps 30% of its patches, against 10% and 8%; all three methods answer correctly.</figcaption>
+          </figure>
+          <figure class="slide" aria-roledescription="slide" aria-label="3 of 4">
+            <img src="./figures/qual_lvb_qwen3vl.png" alt="Qualitative example, LongVideoBench Qwen3-VL" loading="lazy">
+            <figcaption class="figure-caption">LongVideoBench, Qwen3-VL, 6K (layer 23, KV head 2). The referenced moment (about 15:40) spans 0.5% of the frames but receives 14% of the attention. ReSQue keeps 32% of its patches, against 10% for InfiniPot-V and 19% for TriAttention; InfiniPot-V and ReSQue answer correctly, TriAttention does not.</figcaption>
+          </figure>
+          <figure class="slide" aria-roledescription="slide" aria-label="4 of 4">
+            <img src="./figures/qual_lvb_qwen25vl.png" alt="Qualitative example, LongVideoBench Qwen2.5-VL" loading="lazy">
+            <figcaption class="figure-caption">LongVideoBench, Qwen2.5-VL, 6K (layer 14, KV head 0). The blue frame is the referenced moment (about 0:20). ReSQue keeps 76% of its patches in this head, against 4% and 41%, and is the only method to answer correctly.</figcaption>
+          </figure>
+          </div>
+        </div>
+        <button class="car-btn prev" type="button" aria-label="Previous example">&#8249;</button>
+        <button class="car-btn next" type="button" aria-label="Next example">&#8250;</button>
+        <div class="car-dots" role="tablist" aria-label="Choose an example"></div>
       </div>
     </div>
   </section>
@@ -1481,6 +1505,34 @@
 
     renderLegend(); renderLines(); renderTabs(); renderMain(); renderStream(); renderFps();
 
+  </script>
+  <script>
+    // Qualitative carousel: arrows, dots, keyboard, swipe; ?slide=N opens slide N (1-based)
+    (function () {
+      const root = document.getElementById('qual-carousel'); if (!root) return;
+      const track = root.querySelector('.car-track'), view = root.querySelector('.car-viewport');
+      const slides = [...root.querySelectorAll('.slide')], dots = root.querySelector('.car-dots');
+      let i = 0;
+      slides.forEach((_, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'car-dot'; b.setAttribute('role', 'tab'); b.setAttribute('aria-label', 'Example ' + (k + 1)); b.onclick = () => go(k); dots.appendChild(b); });
+      function fit() { view.style.height = slides[i].offsetHeight + 'px'; }
+      function go(n) {
+        i = (n + slides.length) % slides.length;
+        track.style.transform = 'translateX(' + (-100 * i) + '%)';
+        [...dots.children].forEach((d, k) => d.setAttribute('aria-selected', k === i));
+        fit();
+      }
+      root.querySelector('.prev').onclick = () => go(i - 1);
+      root.querySelector('.next').onclick = () => go(i + 1);
+      root.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') go(i - 1); if (e.key === 'ArrowRight') go(i + 1); });
+      let x0 = null;
+      view.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+      view.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(i + (dx < 0 ? 1 : -1)); x0 = null; });
+      slides.forEach(s => s.querySelector('img').addEventListener('load', fit));
+      window.addEventListener('resize', fit);
+      const q = new URLSearchParams(location.search).get('slide');
+      go(q ? Math.max(0, Math.min(slides.length - 1, parseInt(q, 10) - 1)) : 0);
+      setTimeout(fit, 300);
+    })();
   </script>
 </body>
 </html>
