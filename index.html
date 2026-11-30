@@ -1104,6 +1104,7 @@
     .chart-box .chart-sub { text-align: center; font-size: 13px; color: var(--slate-500); margin-bottom: 8px; }
     .chart-note { text-align: center; font-size: 12px; color: var(--slate-400); margin-top: 8px; }
     .table-note { text-align: center; font-size: 13px; color: var(--slate-500); margin: 10px auto 0; max-width: 900px; line-height: 1.6; }
+    .bibtex-box pre { white-space: pre-wrap; word-break: break-word; }
     .fig-cap { font-size: 14px; color: var(--slate-600); line-height: 1.65; text-align: center; max-width: 920px; margin: 14px auto 0; padding: 0 12px 16px; }
     .fig-cap strong { color: var(--slate-800); }
     .fig-cap strong.ev { color: #2563eb; }
@@ -1171,7 +1172,7 @@
     <div class="container">
       <div class="tldr-box fade-in">
         <div class="tldr-label">TL;DR</div>
-        <div class="tldr-text">We present <em>ReSQue (Representative Surrogate Query)</em>, which learns a few reusable query vectors per attention head by matching the attention that future questions pay to the video. A single matrix product with these fixed queries scores the streaming KV cache &mdash; <strong>no extra forward pass</strong> &mdash; so it is more accurate than prior compressors at nearly the speed of a sliding window.</div>
+        <div class="tldr-text"><em>ReSQue</em> learns a few fixed query vectors per attention head by matching the attention of future questions. One matrix product with them scores the streaming KV cache, <strong>with no extra forward pass</strong>: more accurate than prior compressors at nearly the speed of a sliding window.</div>
       </div>
     </div>
   </section>
@@ -1191,14 +1192,14 @@
         <div class="section-label">Method</div>
         <h2 class="section-title">Overview</h2>
       </div>
-      <p class="lead fade-in">In streaming video, the KV cache must be compressed <em>before</em> any question arrives. If the future questions were known, we would keep the visual tokens that they attend to most. ReSQue approximates this ideal with a small set of <strong>learned, fixed query vectors per attention head</strong>: they are fitted once per model and then reused for every video and every compression round.</p>
+      <p class="lead fade-in">In streaming video, the KV cache must be compressed <em>before</em> any question arrives. ReSQue stands in for the tokens that future questions attend to most with <strong>a few learned, fixed query vectors per attention head</strong>, fitted once per model and reused for every video and every compression round.</p>
       <div class="figure-container fade-in">
         <img src="./figures/teaser.png" alt="Overview of ReSQue">
         <div class="figure-caption"><strong>(a)</strong> ReSQue fits a few queries per attention head so that their attention matches the question-averaged attention on calibration videos. <strong>(b)</strong> During the stream, the fitted query is reused at every compression round and scores the cache without a forward pass. <strong>(c)</strong> MLVU accuracy at 6K against throughput (frames per second), averaged over three backbones.</div>
       </div>
       <div class="three-col fade-in">
         <div class="col"><h4>1. Oracle attention</h4><p>Averaging the attention of all future questions over the cached visual tokens gives the <em>oracle attention</em>. Keeping its highest-scoring tokens maximizes the expected attention retained by a fixed-size cache.</p></div>
-        <div class="col"><h4>2. Fit queries to the target attention</h4><p>The oracle is unknown, so we build a <em>target attention</em> per calibration video by averaging the attention of its questions, and optimize <strong>S = 8</strong> query vectors per head to match that distribution with a KL divergence. The fit takes under two hours on one GPU.</p></div>
+        <div class="col"><h4>2. Fit queries to the target attention</h4><p>Averaging the attention of a video&rsquo;s questions gives a <em>target attention</em>. We fit <strong>S = 8</strong> query vectors per head to it with a KL divergence, in under two hours on one GPU.</p></div>
         <div class="col"><h4>3. Reuse during streaming</h4><p>At every round the fixed queries score the cached keys with one batched matrix product &mdash; no model or scorer-network forward pass &mdash; and each KV head keeps its top-<em>B</em> tokens.</p></div>
       </div>
     </div>
@@ -1210,7 +1211,7 @@
       <div class="section-header fade-in">
         <div class="section-label">Results</div>
         <h2 class="section-title">Quantitative Results</h2>
-        <p class="section-subtitle">Under the same budget of about 6K, 3K and 1K visual tokens per head, ReSQue achieves the best or tied-best accuracy in 25 of the 27 long-video settings of three backbones, three benchmarks and three budgets. Its overall accuracy leads the strongest baseline, TriAttention, by <strong>0.4 to 3.0 points</strong>, and at 6K it matches the uncompressed model on Qwen2.5-VL.</p>
+        <p class="section-subtitle">Best or tied-best accuracy in 25 of 27 long-video settings (3 backbones &times; 3 benchmarks &times; 3 budgets). <strong>+0.4 to +3.0 points</strong> over the strongest baseline, TriAttention; matches the uncompressed Qwen2.5-VL at 6K.</p>
       </div>
 
       <div class="result-stats fade-in">
@@ -1221,18 +1222,18 @@
       <div class="chart-grid fade-in" id="line-charts"></div>
       <div class="tabs fade-in" role="tablist" id="backbone-tabs"></div>
       <div class="table-wrapper fade-in"><table class="results-table" id="main-table"></table></div>
-      <p class="table-note">Accuracy (%) at 6K / 3K / 1K visual tokens per head. MLVU: average over task groups; Video-MME: medium and long videos; LongVideoBench: average over the four video-length groups; Overall: mean of the three. <strong>Bold</strong>: best, <u>underline</u>: second best (Full KV excluded).</p>
+      <p class="table-note">Accuracy (%) at 6K / 3K / 1K tokens per head; Overall is the mean of the three benchmarks. <strong>Bold</strong>: best, <u>underline</u>: second best (Full KV excluded).</p>
 
       <h3 class="subhead">Efficiency</h3>
-      <p class="lead">Because the queries are fixed, scoring needs no forward pass: a compression round of ReSQue is close to that of SWA, which scores nothing, while it is 1.1&ndash;5.9&times; faster than the other compressors on Qwen2.5-VL.</p>
+      <p class="lead">Fixed queries need no forward pass: a ReSQue round is close to SWA, which scores nothing, and 1.1&ndash;5.9&times; faster than the other compressors on Qwen2.5-VL.</p>
       <div class="chart-box fade-in">
         <div class="chart-sub">Frames processed per second at 6K (6-frame rounds) &mdash; <span id="fps-backbone"></span></div>
         <div style="height:340px"><canvas id="fps-chart"></canvas></div>
-        <div class="chart-note">Every method is timed with 6-frame chunks (HERMES keeps its 16-frame chunks for accuracy but is timed with 6 frames here). Hover a bar for the round latency. Hatched bar: SWA, which scores no token.</div>
+        <div class="chart-note">All methods are timed with 6-frame chunks (HERMES&rsquo;s 16-frame chunks timed at 6 frames). Hatched: SWA, which scores no token.</div>
       </div>
       <div class="figure-container fade-in">
         <img src="./figures/efficiency.png" alt="Cost of streaming compression">
-        <div class="figure-caption"><strong>Cost of streaming compression</strong> on Qwen2.5-VL (Video-MME videos of at least 45 minutes, one RTX PRO 6000). (a) Latency of one compression round on a 6-frame chunk at 6K. (b) Peak GPU memory and (c) time from the question to the first token, as the stream grows. Full KV prefills the whole stream after the question.</div>
+        <div class="figure-caption"><strong>Cost of streaming compression</strong> on Qwen2.5-VL (Video-MME videos of at least 45 minutes, one RTX PRO 6000): (a) latency of one compression round, (b) peak GPU memory and (c) time to the first token as the stream grows. Full KV prefills after the question.</div>
       </div>
 
       <h3 class="subhead">Streaming Benchmark: VStream-QA</h3>
@@ -1252,19 +1253,19 @@
       </div>
       <div class="figure-container fade-in">
         <img src="./figures/qualitative.png" alt="Qualitative example, MLVU Qwen3-VL">
-        <div class="figure-caption">MLVU, Qwen3-VL, 6K tokens per head (layer 26, KV head 6). The blue frames lie in the evidence clip (3:55&ndash;4:05), which receives 46% of the question's attention on the uncompressed cache but spans only 2.5% of the frames. ReSQue keeps the most of the evidence frames and is the only method to answer correctly.</div>
+        <div class="figure-caption">MLVU, Qwen3-VL, 6K (layer 26, KV head 6). The blue evidence clip (3:55&ndash;4:05) spans 2.5% of the frames but receives 46% of the question&rsquo;s attention; ReSQue keeps the most of it and is the only method to answer correctly.</div>
       </div>
       <div class="figure-container fade-in">
         <img src="./figures/qual_llavaov.png" alt="Qualitative example, MLVU LLaVA-OV" loading="lazy">
-        <div class="figure-caption">MLVU, LLaVA-OV, 6K tokens per head (layer 16, KV head 0). The evidence clip (7:45&ndash;8:07) receives 51% of the question's attention but spans 5.0% of the frames. ReSQue keeps 30% of the patches of the evidence frames, against 10% and 8%; all three methods answer correctly.</div>
+        <div class="figure-caption">MLVU, LLaVA-OV, 6K (layer 16, KV head 0). The evidence clip (7:45&ndash;8:07) spans 5.0% of the frames but receives 51% of the attention. ReSQue keeps 30% of its patches, against 10% and 8%; all three methods answer correctly.</div>
       </div>
       <div class="figure-container fade-in">
         <img src="./figures/qual_lvb_qwen3vl.png" alt="Qualitative example, LongVideoBench Qwen3-VL" loading="lazy">
-        <div class="figure-caption">LongVideoBench, Qwen3-VL, 6K tokens per head (layer 23, KV head 2). The moment the question refers to (about 15:40) receives 14% of the attention but spans 0.5% of the frames. ReSQue keeps 32% of its patches, against 10% for InfiniPot-V and 19% for TriAttention; InfiniPot-V and ReSQue answer correctly, TriAttention does not.</div>
+        <div class="figure-caption">LongVideoBench, Qwen3-VL, 6K (layer 23, KV head 2). The referenced moment (about 15:40) spans 0.5% of the frames but receives 14% of the attention. ReSQue keeps 32% of its patches, against 10% for InfiniPot-V and 19% for TriAttention; InfiniPot-V and ReSQue answer correctly, TriAttention does not.</div>
       </div>
       <div class="figure-container fade-in">
         <img src="./figures/qual_lvb_qwen25vl.png" alt="Qualitative example, LongVideoBench Qwen2.5-VL" loading="lazy">
-        <div class="figure-caption">LongVideoBench, Qwen2.5-VL, 6K tokens per head (layer 14, KV head 0). The blue frame is the moment the question refers to (about 0:20). ReSQue keeps 76% of its patches in this head, against 4% and 41%, and is the only method to answer correctly.</div>
+        <div class="figure-caption">LongVideoBench, Qwen2.5-VL, 6K (layer 14, KV head 0). The blue frame is the referenced moment (about 0:20). ReSQue keeps 76% of its patches in this head, against 4% and 41%, and is the only method to answer correctly.</div>
       </div>
     </div>
   </section>
@@ -1279,7 +1280,7 @@
       </div>
       <div class="three-col fade-in">
         <div class="col"><h4>Closer to the questions</h4><p>The attention induced by ReSQue is the closest to the question-averaged attention (lowest KL) on every backbone, and it is the most accurate of the deployable queries. Across queries, a lower KL goes with a higher accuracy (Spearman 0.94 on the Qwen models).</p></div>
-        <div class="col"><h4>Reuse instead of recompute</h4><p>Recomputing the query of a text prompt at every round brings no consistent gain over computing it once (&minus;1.6 to +1.2 points). A learned soft token or scorer network adds overhead: ReSQue is 1.3&ndash;1.4&times; and 2.1&ndash;5.2&times; faster and 0.5&ndash;1.5 / 0.2&ndash;2.3 points more accurate.</p></div>
+        <div class="col"><h4>Reuse instead of recompute</h4><p>Recomputing a prompt&rsquo;s query every round brings no consistent gain over computing it once (&minus;1.6 to +1.2 points). Soft tokens and scorer networks add overhead: ReSQue is 1.3&ndash;1.4&times; and 2.1&ndash;5.2&times; faster, and 0.5&ndash;1.5 and 0.2&ndash;2.3 points more accurate.</p></div>
         <div class="col"><h4>Fitting beats averaging</h4><p>TriAttention and Expected Attention estimate importance from query statistics. Fitting the queries to the attention itself yields substantially closer alignment, even when the same calibration questions are used.</p></div>
       </div>
       <div class="figure-container fade-in">
@@ -1294,12 +1295,12 @@
           <img src="./figures/calib_size.png" alt="Calibration size">
           <img src="./figures/num_vectors.png" alt="Number of vectors per head">
         </div>
-        <div class="figure-caption"><strong>Calibration data and number of vectors.</strong> Left, source: ReSQue fitted on 100 samples of each source, averaged over the backbones; closer to the questions is to the right. Middle, size: fits on the first <em>N</em> NExT-QA videos on Qwen2.5-VL (<em>N</em> next to each point; <em>N</em> = 570 is the ReSQue of the main experiments). Right: number of query vectors per head <em>S</em>, KL on 349 MLVU videos and MLVU accuracy at 6K; ReSQue uses <em>S</em> = 8 (shaded). Dashed: DESCRIBE.</div>
+        <div class="figure-caption"><strong>Calibration data and number of vectors.</strong> Left: calibration source (100 samples each). Middle: size, the first <em>N</em> NExT-QA videos on Qwen2.5-VL (<em>N</em> = 570 is ReSQue). Right: vectors per head <em>S</em> (KL on 349 MLVU videos, accuracy at 6K). Shaded: ReSQue, <em>S</em> = 8. Dashed: DESCRIBE.</div>
       </div>
       <div class="three-col fade-in">
-        <div class="col"><h4>Calibration source</h4><p>The calibration set pairs videos with questions, as the model meets them at inference. Both video sources (NExT-QA and TempCompass) are closer to the target attention than DESCRIBE (KL about 0.4 against 0.73) and more accurate, whereas the text corpora (FineWeb and Wikipedia) are farther from it than DESCRIBE and only slightly more accurate.</p></div>
-        <div class="col"><h4>Calibration size</h4><p>Ten NExT-QA videos already close 84% of the KL distance from DESCRIBE to the fit on all 570 videos. From 10 to 100 videos the accuracy stays nearly flat while the KL keeps falling slowly, and all 570 videos add 0.8 points: a small calibration set suffices.</p></div>
-        <div class="col"><h4>Number of vectors</h4><p>The KL decreases with every added vector on all three backbones and is nearly saturated by <em>S</em> = 8. The 8 vectors of a head do not collapse into one (mean pairwise cosine about 0.8, against 0.99 at the start), and <em>S</em> = 8 improves the accuracy over <em>S</em> = 1 on every backbone, while <em>S</em> = 16 is not consistently better.</p></div>
+        <div class="col"><h4>Calibration source</h4><p>Video-and-question sources (NExT-QA, TempCompass) are closer to the target attention than DESCRIBE (KL about 0.4 against 0.73) and more accurate; text corpora (FineWeb, Wikipedia) are farther than DESCRIBE and barely more accurate.</p></div>
+        <div class="col"><h4>Calibration size</h4><p>Ten videos close 84% of the KL gap from DESCRIBE to the 570-video fit; accuracy is flat from 10 to 100 videos, and all 570 add 0.8 points.</p></div>
+        <div class="col"><h4>Number of vectors</h4><p>The KL falls with every added vector and nearly saturates at <em>S</em> = 8; the vectors stay distinct (mean pairwise cosine about 0.8, against 0.99 at the start). <em>S</em> = 8 beats <em>S</em> = 1 on every backbone; <em>S</em> = 16 is not consistently better.</p></div>
       </div>
     </div>
   </section>
